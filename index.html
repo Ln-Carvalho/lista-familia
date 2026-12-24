@@ -189,7 +189,9 @@ T.familia=()=>{
   for(const i of l){const k=i.opcao||norm(i.texto);(g[k]??=[]).push(i)}
   const lojas={};for(const k in g){const o=opc(k), n=o?.loja||"Ainda sem loja";(lojas[n]??=[]).push(g[k])}
   const nomes=Object.keys(lojas).sort((a,b)=>(a==="Ainda sem loja")-(b==="Ainda sem loja")||lojas[b].length-lojas[a].length);
-  let h=`<h1>Lista de todo mundo</h1><label class="rot" for="fc">Cidade</label><select class="campo" id="fc"><option value="">Todas</option>${CIDADES.map(c=>`<option${c===cidadeF?" selected":""}>${e(c)}</option>`).join("")}</select>`;
+  let h=`<h1>Lista de todo mundo</h1>`;
+  if(CFG.url&&!S.sess)h+=`<form id="fCod" class="escrito" style="margin:0 0 22px"><label class="rot" for="cod">Código da família</label><p class="leve" style="margin-bottom:8px">Digite uma vez para ver a lista dos outros e mostrar a sua.</p><input class="campo" id="cod" type="password" autocomplete="current-password" autocapitalize="off" required><button class="acao larga" style="margin-top:10px">Conectar</button></form>`;
+  h+=`<label class="rot" for="fc">Cidade</label><select class="campo" id="fc"><option value="">Todas</option>${CIDADES.map(c=>`<option${c===cidadeF?" selected":""}>${e(c)}</option>`).join("")}</select>`;
   if(cidadeF)h+=`<p class="leve" style="margin-top:6px">Inclui quem não tem preferência de cidade.</p>`;
   if(!l.length)h+=`<p style="margin-top:20px">Ninguém adicionou nada aqui ainda.</p>`;
   for(const n of nomes){
@@ -202,8 +204,7 @@ T.familia=()=>{
   }
   h+=`<div class="loja"><h2>Juntar as listas</h2></div>`;
   if(CFG.url&&S.sess)h+=`<p style="margin-top:12px">Os celulares estão conectados. A lista atualiza sozinha.</p>`;
-  else if(CFG.url)h+=`<form id="fCod" style="margin-top:12px"><label class="rot" for="cod">Código da família</label><input class="campo" id="cod" type="password" autocomplete="current-password" required><button class="acao larga" style="margin-top:10px">Conectar</button></form>`;
-  h+=`<p class="leve" style="margin-top:12px">Mande a sua lista pelo WhatsApp e cole aqui a mensagem que os outros mandarem.</p><div class="fila"><button class="acao" id="bEnviar">Enviar minha lista</button></div>
+  h+=`<p class="leve" style="margin-top:12px">${CFG.url?"Se a conexão falhar, mande":"Mande"} a sua lista pelo WhatsApp e cole aqui a mensagem que os outros mandarem.</p><div class="fila"><button class="acao" id="bEnviar">Enviar minha lista</button></div>
    <label class="rot" for="colar" style="margin-top:18px">Mensagem recebida</label><textarea class="campo" id="colar" placeholder="Cole aqui a mensagem inteira"></textarea><button class="sec larga" style="margin-top:10px;justify-content:center" id="bColar">Juntar à lista</button>`;
   return h;
 };
