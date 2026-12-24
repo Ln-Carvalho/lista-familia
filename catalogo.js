@@ -1,0 +1,30 @@
+// Preços pesquisados. br/hk/cn: {p: preço, em: data da consulta, f: fonte, obs}
+window.CAMBIO = { HKD: 0.721, CNY: 0.8455, USD: 5.65, cartao: 1.04, em: "24/12" };
+window.CATALOGO = [
+ {id:"samba-og",nome:"adidas Samba OG",loja:"adidas",termos:"tenis sapato sneaker sambas original classico b75806",
+  br:{p:799.99,em:"24/12",f:"https://www.adidas.com.br/samba-tenis"},
+  hk:{p:899,em:"24/12",f:"https://www.adidas.com.hk/en/samba-og-shoes/B75806.html",obs:"Algumas cores estão em promoção no site, de HK$ 629 a 719."},
+  cn:{p:799,em:"2025",f:"https://post.smzdm.com/p/adz0g6qp/",velho:true,obs:"Preço cheio de 2025. Conferir na loja."}},
+ {id:"samba-mule",nome:"adidas Samba OG Mule",loja:"adidas",termos:"tenis sapato sambas aberto sem calcanhar",
+  br:{p:799.99,em:"24/12",f:"https://www.adidas.com.br/samba-tenis"},
+  hk:{p:859,em:"24/12",f:"https://www.adidas.com.hk/en/shoes-samba-men-originals"}},
+ {id:"samba-mercedes",nome:"adidas Samba OG Mercedes-Benz",loja:"adidas",termos:"tenis sapato sambas f1 formula 1 edicao",
+  hk:{p:999,em:"24/12",f:"https://www.adidas.com.hk/en/shoes-samba-men-originals"}},
+ {id:"samba-jane",nome:"adidas Samba Jane",loja:"adidas",termos:"tenis sapatilha sambas mary jane feminino",
+  br:{p:599.99,em:"24/12",f:"https://www.adidas.com.br/samba-tenis",obs:"Alguns modelos saem por R$ 499,99 no Brasil."}},
+ {id:"mexico-66",nome:"Onitsuka Tiger Mexico 66",loja:"Onitsuka Tiger",termos:"tenis sapato kill bill asics",
+  br:{p:1999,em:"24/12",f:"https://alwaysbusybrand.com/products/onitsuka-tiger",obs:"Sem loja oficial online no Brasil. Preço de importadora."},
+  hk:{p:1070,em:"24/12",f:"https://www.onitsukatiger.com/hk/en-hk/"}},
+ {id:"airpods-pro-3",nome:"AirPods Pro 3",loja:"Apple Store",termos:"apple fone ouvido earphone headphone airpod",
+  br:{p:2699,em:"24/12",f:"https://www.apple.com/br-smb/shop/buy-airpods/airpods-pro-3"},
+  hk:{p:1849,em:"24/12",f:"https://www.apple.com/hk/shop/airpods/accessories",obs:"Redes como Fortress e HKTVmall venderam por HK$ 1.639 a 1.699 em dezembro."}},
+ {id:"airpods-5",nome:"AirPods 5",loja:"Apple Store",termos:"apple fone ouvido airpod",
+  br:{p:1499,em:"nov/26",f:"https://www.apple.com/br/shop/accessories/all/headphones-speakers"},
+  hk:{p:1099,em:"24/12",f:"https://www.apple.com/hk/shop/accessories/all/headphones-speakers"}},
+ {id:"airpods-5-case",nome:"AirPods 5 com estojo sem fio",loja:"Apple Store",termos:"apple fone ouvido airpod carregamento",
+  br:{p:1699,em:"nov/26",f:"https://www.apple.com/br/shop/accessories/all/headphones-speakers"},
+  hk:{p:1249,em:"24/12",f:"https://www.apple.com/hk/shop/accessories/all/headphones-speakers"}},
+ {id:"macbook-air-13-1tb",nome:"MacBook Air 13\" M5, 16 GB, 1 TB",loja:"Apple Store",termos:"apple notebook laptop computador mac",
+  br:{p:15999,em:"27/11",minimo:true,obs:"No Brasil, R$ 15.999 é o modelo básico. Este custa mais."},
+  hk:{p:12749,em:"27/11",obs:"Preço anotado em 27/11. Pedir teclado US English."}}
+];
