@@ -1,6 +1,18 @@
 // Preços pesquisados. br/hk/cn: {p: preço, em: data da consulta, f: fonte, obs}
 window.CAMBIO = { HKD: 0.721, CNY: 0.8455, USD: 5.65, cartao: 1.04, em: "24/12" };
 window.CATALOGO = [
+ {id:"ultraboost-5",nome:"adidas Ultraboost 5",loja:"adidas",termos:"tenis corrida ultra boost bosst boots",
+  br:{p:1099.99,em:"24/12",f:"https://www.adidas.com.br/ultraboost-tenis",obs:"No Brasil há cores em promoção de R$ 699,99 a 799,99."},
+  hk:{p:1399,em:"24/12",f:"https://www.adidas.com.hk/en/shoes-ultraboost",obs:"Várias cores em promoção no site, de HK$ 979 a 1.119."}},
+ {id:"heattech",nome:"Uniqlo Heattech, calça térmica",loja:"UNIQLO",termos:"segunda pele legging tights leggings roupa frio inverno termico ceroula",
+  br:{p:99.99,em:"24/12",f:"https://www.decathlon.com.br/calca-masculina-segunda-pele-termica-ski-500-preta-8759473-wedze/p",obs:"No Brasil, preço da calça térmica da Decathlon."},
+  hk:{p:99,em:"24/12",f:"https://www.uniqlo.com.hk/en_GB/c/all-men-heattech-tights.html",obs:"Masculina e feminina. Pedir HEATTECH tights (homem) ou leggings (mulher)."}},
+ {id:"heattech-extra",nome:"Uniqlo Heattech Extra Warm cashmere, calça térmica",loja:"UNIQLO",termos:"segunda pele legging tights leggings roupa frio inverno termico",
+  br:{p:99.99,em:"24/12",f:"https://www.decathlon.com.br/calca-masculina-segunda-pele-termica-ski-500-preta-8759473-wedze/p",obs:"No Brasil, preço da calça térmica da Decathlon."},
+  hk:{p:129,em:"24/12",f:"https://www.uniqlo.com.hk/en_GB/c/all-women-innerwear-heattech.html"}},
+ {id:"heattech-ultra",nome:"Uniqlo Heattech Ultra Warm, calça térmica",loja:"UNIQLO",termos:"segunda pele legging tights leggings roupa frio inverno termico muralha neve",
+  br:{p:99.99,em:"24/12",f:"https://www.decathlon.com.br/calca-masculina-segunda-pele-termica-ski-500-preta-8759473-wedze/p",obs:"No Brasil, preço da calça térmica da Decathlon."},
+  hk:{p:149,em:"24/12",f:"https://www.uniqlo.com.hk/en_GB/c/all-men-heattech.html",obs:"A mais quente. Oferta anunciada até 24/12; o preço cheio é HK$ 199."}},
  {id:"samba-og",nome:"adidas Samba OG",loja:"adidas",termos:"tenis sapato sneaker sambas original classico b75806",
   br:{p:799.99,em:"24/12",f:"https://www.adidas.com.br/samba-tenis"},
   hk:{p:899,em:"24/12",f:"https://www.adidas.com.hk/en/samba-og-shoes/B75806.html",obs:"Algumas cores estão em promoção no site, de HK$ 629 a 719."},

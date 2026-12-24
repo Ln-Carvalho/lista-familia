@@ -71,6 +71,9 @@ fieldset{border:0;padding:0;margin-top:18px}legend,.rot{font-weight:600;margin-b
 .vendedor{min-height:92dvh;display:flex;flex-direction:column;justify-content:center;text-align:center;gap:22px}
 .vendedor .zh{font-size:34px;line-height:1.3;font-weight:600}.vendedor .prod{font:800 40px/1.1 var(--cond);overflow-wrap:anywhere}
 #aviso{position:fixed;left:16px;right:16px;bottom:calc(76px + env(safe-area-inset-bottom));background:var(--tinta);color:#fff;border-radius:6px;padding:14px 16px;z-index:9;max-width:608px;margin:0 auto}
+.oferta{display:grid;grid-template-columns:72px 1fr;gap:4px 14px}.oferta img,.oferta .sem{width:72px;height:72px;object-fit:contain;border-radius:6px;background:var(--gelo)}
+.oferta h3{font-size:16px;line-height:1.3;font-weight:600;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.oferta .p{font:700 21px/1.25 var(--cond)}.barraBusca{display:grid;grid-template-columns:1fr auto;gap:8px}.barraBusca .campo{min-width:0}
 textarea.campo{min-height:110px;font-size:16px}
 </style>
 </head>
@@ -109,7 +112,8 @@ const emReal=(v,m)=>m==="BRL"?v:v*K[m]*K.cartao;         // já com IOF e spread
 const emDolar=(v,m)=>v*(m==="BRL"?1:K[m])/K.USD;
 const opc=id=>CAT.find(c=>c.id===id);
 const la=o=>o&&o[moeda()==="CNY"?"cn":"hk"];
-const nomeDe=i=>opc(i.opcao)?.nome||i.texto;
+const opDe=i=>opc(i.opcao)||(i.oferta?{nome:i.oferta.nome,loja:i.oferta.loja,hk:{p:i.oferta.p,em:i.oferta.em,f:i.oferta.u},br:i.oferta.br?{p:i.oferta.br,em:i.oferta.em}:undefined}:null);
+const nomeDe=i=>opDe(i)?.nome||i.texto;
 const vivos=()=>Object.values(S.itens).filter(i=>!i.apagado);
 
 function precos(o){
@@ -160,34 +164,75 @@ function achar(t){
 
 /* ---------- telas ---------- */
 const T={};
-T.buscar=()=>`<h1>O que você quer comprar?</h1>
- <input class="campo" id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="adidas samba" value="${e(busca)}" aria-label="Produto">
- <div id="res"></div>`;
+/* ---------- busca ao vivo: Google Shopping via Supabase ---------- */
+const GLO=`calca termica=thermal leggings|roupa termica=thermal underwear|blusa termica=thermal top|camisa termica=thermal top|meia termica=thermal socks|segunda pele=thermal base layer|corta vento=windbreaker|casaco de frio=winter jacket|jaqueta puffer=puffer jacket|bota de neve=snow boots|carregador portatil=power bank|bateria externa=power bank|caixa de som=bluetooth speaker|fone de ouvido=headphones|fone=earphones|capinha=phone case|capa de celular=phone case|pelicula=screen protector|relogio inteligente=smartwatch|relogio=watch|mala de mao=carry on suitcase|mala de bordo=carry on suitcase|protetor solar=sunscreen|protetor labial=lip balm|creme facial=face cream|creme=cream|hidratante=moisturizer|mascara facial=sheet mask|maquiagem=makeup|batom=lipstick|base liquida=foundation makeup|perfume=perfume|secador de cabelo=hair dryer|escova de cabelo=hair brush|escova de dente eletrica=electric toothbrush|chapinha=hair straightener|barbeador=electric shaver|vestido=dress|saia=skirt|calca jeans=jeans|calca=pants|legging=leggings|camiseta=t-shirt|camisa=shirt|blusa=sweater|moletom=hoodie|casaco=jacket|jaqueta=jacket|sobretudo=overcoat|cachecol=scarf|gorro=beanie|luva=gloves|luvas=gloves|bone=cap|chapeu=hat|meia=socks|meias=socks|cueca=underwear|calcinha=panties|sutia=bra|pijama=pajamas|tenis de corrida=running shoes|tenis=sneakers|sapato=shoes|bota=boots|chinelo=slippers|sandalia=sandals|bolsa=handbag|mochila=backpack|carteira=wallet|cinto=belt|oculos de sol=sunglasses|oculos=glasses|mala=suitcase|guarda chuva=umbrella|sombrinha=umbrella|cha=tea|leque=hand fan|ima de geladeira=fridge magnet|chaveiro=keychain|pelucia=plush toy|brinquedo=toy|boneca=doll|quebra cabeca=puzzle|jogo=game|teclado=keyboard|celular=smartphone|camera=camera|cabo=cable|carregador=charger|adaptador=adapter|computador=laptop|notebook=laptop|robo aspirador=robot vacuum|aspirador=vacuum cleaner|panela de arroz=rice cooker|panela=cooking pot|faca=kitchen knife|garrafa termica=thermos bottle|garrafa=water bottle|copo termico=insulated tumbler|copo=cup|caneca=mug|hashi=chopsticks|louca=tableware|tapete=rug|almofada=cushion|toalha=towel|caneta=pen|caderno=notebook stationery|feminina=women|feminino=women|masculina=men|masculino=men|infantil=kids|preto=black|preta=black|branco=white|branca=white|azul=blue|vermelho=red|vermelha=red|verde=green|rosa=pink|cinza=grey|dourado=gold|prata=silver|seda=silk|couro=leather`.split("|").map(x=>x.split("=")).sort((a,b)=>b[0].length-a[0].length);
+async function ingles(t){
+  let n=" "+norm(t)+" ";const en=[];
+  for(const[p,i]of GLO){const r=new RegExp(" "+p+"s? ","g");if(r.test(n)){n=n.replace(r," ");en.push(i)}}
+  const resto=n.replace(/ (de|da|do|para|pra|com|um|uma|o|a) (?=)/g," ").replace(/\s+/g," ").trim();
+  if(!resto)return en.join(" ");
+  let x=resto; // o que o vocabulário não conhece (marcas e palavras raras) passa pelo tradutor
+  try{const r=await fetch("https://api.mymemory.translated.net/get?"+new URLSearchParams({q:en.length?resto:t,langpair:"pt-br|en"}),{signal:AbortSignal.timeout?.(4000)});
+    const y=(await r.json()).responseData?.translatedText;if(y&&y.length<80&&!/MYMEMORY|INVALID/i.test(y))x=y.toLowerCase()}catch{}
+  return(x+" "+en.join(" ")).trim();
+}
+const valor=(p,c)=>{p=String(p||"");if(c==="hk"&&/US\$|£|€|¥/.test(p))return null;const m=p.match(/\d[\d.,]*/);if(!m)return null;const n=Number(c==="br"?m[0].replace(/\./g,"").replace(",","."):m[0].replace(/,/g,""));return n>0?n:null};
+let vivo={q:""}, alvo=null, seq=0;
+async function aoVivo(){
+  const q=entender(busca).texto.trim();if(norm(q).length<3||q===vivo.q&&vivo.est!=="erro")return;
+  if(!CFG.url||!S.sess){vivo={q,est:"semcodigo"};return resultados()}
+  const eu=++seq;vivo={q,est:"buscando"};resultados();
+  try{
+    await renovar();const en=await ingles(q);
+    const pede=(termo,pais)=>api("/rest/v1/rpc/buscar_precos",{method:"POST",body:JSON.stringify({termo,pais})}).then(l=>(l||[]).map(o=>({nome:String(o.t||""),loja:String(o.l||""),p:valor(o.p,pais),u:/^https:/.test(o.u)?o.u:"",i:/^https:/.test(o.i)?o.i:""})).filter(o=>o.p&&o.nome));
+    const[h,b]=await Promise.allSettled([pede(en,"hk"),pede(q,"br")]);if(eu!==seq)return;
+    if(h.status==="rejected"&&b.status==="rejected")throw h.reason;
+    const br=(b.value||[]).map(o=>o.p).sort((x,y)=>x-y);
+    vivo={q,est:"ok",en,hk:(h.value||[]).slice(0,10),br:b.value||[],med:br.length?br[br.length>>1]:null,min:br[0],max:br[br.length-1]};
+  }catch(x){if(eu!==seq)return;vivo={q,est:"erro",semChave:/400|404/.test(x.message)}}
+  resultados();
+}
+function ofertas(){
+  const v=vivo;if(v.q!==entender(busca).texto.trim())return"";
+  if(v.est==="buscando")return`<p role="status" style="margin-top:18px">Buscando preços em Hong Kong e no Brasil…</p>`;
+  if(v.est==="semcodigo")return`<div class="escrito"><p>Para ver mais opções com foto e preço, digite o código da família uma vez.</p><button class="acao" data-t="familia" style="margin-top:10px">Digitar o código</button></div>`;
+  if(v.est==="erro")return`<div class="escrito"><p>${v.semChave?"A busca de preços ainda não está ligada.":"Não consegui buscar agora. Confira a internet e toque em Buscar."}</p></div>`;
+  if(v.est!=="ok")return"";
+  const cn=moeda()==="CNY";
+  let h=`<h2 style="margin-top:26px">Encontrados agora</h2><p class="leve">Em Hong Kong procurei por “${e(v.en)}”.</p>`;
+  if(v.med)h+=`<p style="margin-top:6px"><strong>No Brasil, em geral ${din(v.med,"BRL")}</strong> <span class="leve">(de ${din(v.min,"BRL")} a ${din(v.max,"BRL")})</span></p>`;
+  if(!v.hk.length)h+=`<p style="margin-top:8px">Nada em Hong Kong com esse nome. Tente escrever a marca ou o modelo.</p>`;
+  return h+v.hk.map((o,k)=>`<section class="item oferta">${o.i?`<img src="${e(o.i)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:`<span class="sem"></span>`}<div><h3>${e(o.nome)}</h3><p class="leve">${o.u?`<a href="${e(o.u)}" target="_blank" rel="noopener">${e(o.loja||"Ver na loja")}</a>`:e(o.loja)}</p>
+    <div class="topo" style="align-items:center;margin-top:4px"><p><span class="p">${din(o.p,"HKD")}</span> <span class="leve">≈ ${din(emReal(o.p,"HKD"),"BRL")}${cn?` ou ${din(o.p*K.HKD/K.CNY,"CNY")}`:""}</span></p><button class="acao" data-of="${k}">Quero</button></div></div></section>`).join("");
+}
+T.buscar=()=>`<h1>${alvo&&S.itens[alvo]?"Escolha a opção":"O que você quer comprar?"}</h1>
+ <div class="barraBusca"><input class="campo" id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="calça térmica" value="${e(busca)}" aria-label="Produto"><button class="acao" id="bBuscar">Buscar</button></div>
+ ${alvo&&S.itens[alvo]?`<p class="leve" style="margin-top:10px">A opção que você tocar entra no item “${e(S.itens[alvo].texto)}”. <button class="sec" id="bSolta">Cancelar</button></p>`:""}<div id="res"></div>`;
 function resultados(){
   const r=$("#res");if(!r)return;
   if(!busca.trim()){r.innerHTML=`<p class="leve" style="margin-top:12px">Escreva do seu jeito, mesmo sem saber modelo ou preço. Também funciona tudo junto: “adidas samba, quero muito, Xangai”.</p>
    <h2 style="margin-top:28px">Já pesquisados</h2><div class="fila">${[...new Set(CAT.map(c=>c.nome.replace(/ (OG.*|Jane|Pro 3|5.*|13.*)$/,"")))].map(n=>`<button class="sec" data-q="${e(n)}">${e(n)}</button>`).join("")}</div>`;return}
   const x=entender(busca), a=achar(x.texto);
   r.innerHTML=a.map(o=>`<section class="item"><div class="topo"><h2>${e(o.nome)}</h2><button class="acao" data-quero="${o.id}">Quero</button></div>${precos(o)}</section>`).join("")
-   +`<div class="escrito"><div class="topo"><div><h2>${e(x.texto)}</h2><p class="leve">${a.length?"Não é nenhum desses? Salve do jeito que escreveu.":"Ainda não tenho o preço. Salve assim mesmo, que a pesquisa vem depois."}</p></div><button class="acao" data-quero="">Quero</button></div>${linksPreco(x.texto)}</div>`;
+   +ofertas()+`<div class="escrito"><div class="topo"><div><h2>${e(x.texto)}</h2><p class="leve">${a.length?"Não é nenhum desses? Salve do jeito que escreveu.":"Ainda não sabe qual? Salve assim e escolha a opção depois."}</p></div><button class="acao" data-quero="">Quero</button></div>${linksPreco(x.texto)}</div>`;
 }
 function linha(i,meu){
-  const o=opc(i.opcao), p=la(o), m=moeda();
+  const o=opDe(i), p=la(o), m=moeda();
   const det=[i.comprado?"Comprado"+(i.pago?" por "+din(i.pago,i.pagoM):""):PRIO[i.prio],i.cidade||"sem preferência de cidade",i.max?"até "+din(i.max,"BRL"):"",i.obs].filter(Boolean).map(e).join(", ");
   return `<section class="item"${i.comprado?' style="opacity:.65"':""}><div class="topo"><div><h2>${e(nomeDe(i))}</h2><p class="leve">${det}</p></div>${meu?`<button class="sec" data-abrir="${e(i.id)}">Abrir</button>`:""}</div>
-   ${i.comprado?"":p?`<p><strong>${din(p.p,m)}</strong> <span class="leve">≈ ${din(emReal(p.p,m),"BRL")}${o.br?`, no Brasil ${din(o.br.p,"BRL")}`:""}</span></p>`:`<p class="leve">Ainda sem preço ${em()}</p>`}</section>`;
+   ${i.comprado?"":p?`<p><strong>${din(p.p,m)}</strong> <span class="leve">≈ ${din(emReal(p.p,m),"BRL")}${o.br?`, no Brasil ${din(o.br.p,"BRL")}`:""}</span></p>`:o?.hk?`<p class="leve">Ainda sem preço na China. Em Hong Kong, ${din(o.hk.p,"HKD")}.</p>`:`<p class="leve">Ainda sem preço ${em()}</p>${meu?`<button class="acao" style="margin-top:8px" data-ver="${e(i.id)}">Ver opções e preços</button>`:""}`}</section>`;
 }
 T.minha=()=>{
   const l=vivos().filter(i=>i.de===S.eu).sort((a,b)=>a.comprado-b.comprado||ORD[a.prio]-ORD[b.prio]||b.em-a.em);
   if(!l.length)return`<h1>Minha lista</h1><p>Sua lista está vazia. Busque o primeiro produto e toque em Quero.</p><p style="margin-top:16px"><button class="acao" data-t="buscar">Buscar produto</button></p>`;
-  let u=0,r=0,sem=0;for(const i of l){const p=la(opc(i.opcao));const [v,m]=i.comprado&&i.pago?[i.pago,i.pagoM]:p?[p.p,moeda()]:[0];if(v){u+=emDolar(v,m);r+=emReal(v,m)}else sem++}
+  let u=0,r=0,sem=0;for(const i of l){const p=la(opDe(i));const [v,m]=i.comprado&&i.pago?[i.pago,i.pagoM]:p?[p.p,moeda()]:[0];if(v){u+=emDolar(v,m);r+=emReal(v,m)}else sem++}
   return`<h1>Minha lista</h1><div class="resumo"><strong>${din(r,"BRL")}</strong> se comprar tudo${sem?`, fora ${sem} sem preço`:""}
    <div class="leve">Cota da alfândega: ${din(u,"USD")} de US$ 1.000</div><div class="barra ${u>1000?"cheia":""}"><i style="width:${Math.min(100,u/10)}%"></i></div></div>${l.map(i=>linha(i,true)).join("")}`;
 };
 T.familia=()=>{
   const l=vivos().filter(i=>!cidadeF||i.cidade===cidadeF||!i.cidade), g={};
-  for(const i of l){const k=i.opcao||norm(i.texto);(g[k]??=[]).push(i)}
-  const lojas={};for(const k in g){const o=opc(k), n=o?.loja||"Ainda sem loja";(lojas[n]??=[]).push(g[k])}
+  for(const i of l){const k=i.opcao||norm(nomeDe(i));(g[k]??=[]).push(i)}
+  const lojas={};for(const k in g){const o=opDe(g[k][0]), n=o?.loja||"Ainda sem loja";(lojas[n]??=[]).push(g[k])}
   const nomes=Object.keys(lojas).sort((a,b)=>(a==="Ainda sem loja")-(b==="Ainda sem loja")||lojas[b].length-lojas[a].length);
   let h=`<h1>Lista de todo mundo</h1>`;
   if(CFG.url&&!S.sess)h+=`<form id="fCod" class="escrito" style="margin:0 0 22px"><label class="rot" for="cod">Código da família</label><p class="leve" style="margin-bottom:8px">Digite uma vez para ver a lista dos outros e mostrar a sua.</p><input class="campo" id="cod" type="password" autocomplete="current-password" autocapitalize="off" required><button class="acao larga" style="margin-top:10px">Conectar</button></form>`;
@@ -197,7 +242,7 @@ T.familia=()=>{
   for(const n of nomes){
     h+=`<div class="loja"><h2>${e(n)}</h2>${n==="Ainda sem loja"?"":`<a class="sec" href="${e(mapa(n,cidadeF))}" target="_blank" rel="noopener">Abrir no mapa</a>`}</div>`;
     for(const its of lojas[n].sort((a,b)=>Math.min(...a.map(i=>ORD[i.prio]))-Math.min(...b.map(i=>ORD[i.prio])))){
-      const meu=its.some(i=>i.de===S.eu), p=la(opc(its[0].opcao));
+      const meu=its.some(i=>i.de===S.eu), p=la(opDe(its[0]));
       h+=`<section class="item"><div class="topo"><h2>${e(nomeDe(its[0]))}</h2>${meu?"":`<button class="sec" data-tambem="${e(its[0].id)}">Também quero</button>`}</div>${p?`<p><strong>${din(p.p,moeda())}</strong> <span class="leve">≈ ${din(emReal(p.p,moeda()),"BRL")}</span></p>`:""}
        <div style="margin-top:6px">${its.map(i=>`<span class="quem" style="--c:${PERFIS[i.de][1]}"><i></i>${PERFIS[i.de][0]}: ${e([i.comprado?"comprado":PRIO[i.prio].toLowerCase(),i.obs].filter(Boolean).join(", "))}</span>`).join("")}</div></section>`;
     }
@@ -234,7 +279,7 @@ function folha(i,novo){
    <fieldset><label class="rot" for="fMax">Preço máximo em reais</label><input class="campo" id="fMax" inputmode="numeric" placeholder="Não sei" value="${i.max??""}"></fieldset>
    <fieldset><label class="rot" for="fObs">Tamanho, cor ou outro detalhe</label><input class="campo" id="fObs" placeholder="Não sei" value="${e(i.obs)}"></fieldset>
    ${novo?"":`<fieldset><div class="ops"><label><input type="checkbox" id="fComp"${i.comprado?" checked":""}><span>Já comprei</span></label></div><div id="dPago"${i.comprado?"":" hidden"} style="margin-top:12px"><label class="rot" for="fPago">Quanto pagou em ${SIM[i.pagoM||moeda()]}</label><input class="campo" id="fPago" inputmode="decimal" value="${i.pago??""}"></div></fieldset>
-   <div class="fila"><button type="button" class="sec" data-vend="${e(i.id)}">Mostrar ao vendedor</button><a class="sec" target="_blank" rel="noopener" href="${e(mapa(opc(i.opcao)?.loja||i.texto,i.cidade))}">Abrir no mapa</a></div>${opc(i.opcao)?"":linksPreco(i.texto)}`}
+   <div class="fila"><button type="button" class="sec" data-vend="${e(i.id)}">Mostrar ao vendedor</button><a class="sec" target="_blank" rel="noopener" href="${e(mapa(opDe(i)?.loja||i.texto,i.cidade))}">Abrir no mapa</a></div>${opDe(i)?"":linksPreco(i.texto)}`}
    <button type="button" class="acao larga" data-fim="ok" style="margin-top:22px">${novo?"Adicionar à minha lista":"Salvar"}</button>
    <div class="fila" style="justify-content:space-between"><button type="button" class="sec" data-fim="nao">Cancelar</button>${novo?"":`<button type="button" class="sec" data-fim="apagar" style="color:var(--verm)">Tirar da lista</button>`}</div></form>`;
   const comp=d.querySelector("#fComp");if(comp)comp.onchange=()=>d.querySelector("#dPago").hidden=!comp.checked;
@@ -249,7 +294,7 @@ function folha(i,novo){
   };
   d.showModal();d.scrollTop=0;
 }
-const novoItem=(x,op)=>({id:S.eu+"-"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),de:S.eu,texto:x.texto.slice(0,120),opcao:op||null,prio:x.prio,cidade:x.cidade,max:x.max,obs:x.obs,comprado:false,pago:null,pagoM:null,apagado:false});
+const novoItem=(x,op,of)=>({oferta:of||null,id:S.eu+"-"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),de:S.eu,texto:x.texto.slice(0,120),opcao:op||null,prio:x.prio,cidade:x.cidade,max:x.max,obs:x.obs,comprado:false,pago:null,pagoM:null,apagado:false});
 function vendedor(i){
   const s=moeda()==="CNY",d=$("#folha");d.onclose=null;d.close();
   d.innerHTML=`<div class="folha vendedor"><p class="zh" lang="${s?"zh-Hans":"zh-Hant"}">${s?"你好，请问有这款吗？":"你好，請問有這款嗎？"}</p><p class="prod">${e(nomeDe(i))}</p>${i.obs?`<p class="zh" style="font-size:26px">${e(i.obs)}</p>`:""}<p class="leve">Olá, vocês têm este modelo?${s?"<br>Nǐ hǎo, qǐngwèn yǒu zhè kuǎn ma?":""}</p><button class="acao" data-fechar>Fechar</button></div>`;
@@ -259,10 +304,12 @@ function vendedor(i){
 /* ---------- juntar listas por mensagem ---------- */
 const b64=s=>btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
 const d64=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0)));
+function limpaOf(o){if(!o||typeof o.nome!=="string"||!(o.p>0))return null;const l=u=>typeof u==="string"&&/^https:/.test(u)&&u.length<1500?u:"";
+  return{nome:o.nome.slice(0,140),loja:String(o.loja||"").slice(0,60),p:+o.p,u:l(o.u),i:l(o.i),br:o.br>0?+o.br:null,em:String(o.em||"").slice(0,10)}}
 function limpo(i){ // valida tudo o que vem de fora
   if(!i||typeof i.id!=="string"||!PERFIS[i.de]||typeof i.texto!=="string"||!(i.em>0))return null;
   const n=v=>typeof v==="number"&&isFinite(v)&&v>0?v:null;
-  return{id:i.id.slice(0,60),de:i.de,texto:i.texto.slice(0,120),opcao:opc(i.opcao)?i.opcao:null,prio:PRIO[i.prio]?i.prio:"media",cidade:CIDADES.includes(i.cidade)?i.cidade:"",max:n(i.max),obs:String(i.obs||"").slice(0,200),comprado:!!i.comprado,pago:n(i.pago),pagoM:SIM[i.pagoM]?i.pagoM:null,apagado:!!i.apagado,em:i.em};
+  return{id:i.id.slice(0,60),de:i.de,texto:i.texto.slice(0,120),opcao:typeof i.opcao==="string"?i.opcao.slice(0,40):null,oferta:limpaOf(i.oferta),prio:PRIO[i.prio]?i.prio:"media",cidade:CIDADES.includes(i.cidade)?i.cidade:"",max:n(i.max),obs:String(i.obs||"").slice(0,200),comprado:!!i.comprado,pago:n(i.pago),pagoM:SIM[i.pagoM]?i.pagoM:null,apagado:!!i.apagado,em:i.em};
 }
 function juntar(l){let n=0;for(const x of l){const i=limpo(x);if(i&&(!S.itens[i.id]||S.itens[i.id].em<i.em)){S.itens[i.id]=i;n++}}if(n)gravar();return n}
 async function enviar(){
@@ -288,11 +335,12 @@ async function api(cam,op={}){
   const t=await r.text();return t?JSON.parse(t):null;
 }
 async function entrar(tipo,corpo){const r=await api("/auth/v1/token?grant_type="+tipo,{method:"POST",body:JSON.stringify(corpo)});S.sess={t:r.access_token,r:r.refresh_token,ate:Date.now()+(r.expires_in-60)*1000};gravar()}
+const renovar=async()=>{if(S.sess&&Date.now()>S.sess.ate)await entrar("refresh_token",{refresh_token:S.sess.r})};
 let rodando=false,denovo=false;
 async function sincronizar(){
   if(!CFG.url||!S.sess)return;if(rodando){denovo=true;return}rodando=true;
   try{
-    if(Date.now()>S.sess.ate)await entrar("refresh_token",{refresh_token:S.sess.r});
+    await renovar();
     const p=Object.values(S.itens).filter(i=>i.novo&&i.de===S.eu).map(i=>({...i}));
     if(p.length){await api("/rest/v1/itens?on_conflict=id",{method:"POST",headers:{Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify(p.map(i=>({id:i.id,de:i.de,em:i.em,dados:limpo(i)})))});
       for(const i of p)if(S.itens[i.id]?.em===i.em)delete S.itens[i.id].novo;gravar()}
@@ -305,14 +353,21 @@ setInterval(()=>{if(!document.hidden)sincronizar()},10000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden){sincronizar();if(S.eu)$("#bMoeda").textContent=lugar()+" "+SIM[moeda()]}});
 
 /* ---------- eventos ---------- */
+let tB;document.addEventListener("error",ev=>{if(ev.target.tagName==="IMG")ev.target.style.visibility="hidden"},true);
 document.addEventListener("click",ev=>{
   const b=ev.target.closest("button");if(!b)return;const x=b.dataset;
-  if(x.t){tela=x.t;desenhar();scrollTo(0,0)}
+  if(x.t){tela=x.t;alvo=null;desenhar();scrollTo(0,0)}
   else if(x.eu){S.eu=x.eu;gravar();tela="buscar";desenhar()}
-  else if(x.q!==undefined){busca=x.q;$("#q").value=busca;resultados()}
-  else if(x.quero!==undefined){const p=entender(busca);folha(novoItem(p,x.quero),true)}
+  else if(x.q!==undefined){busca=x.q;$("#q").value=busca;resultados();aoVivo()}
+  else if(x.quero!==undefined||x.of){const p=entender(busca),o=x.of?vivo.hk[x.of]:null;
+    const of=o?{...o,br:vivo.med||null,em:new Date().toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"})}:null, a=alvo&&S.itens[alvo];
+    if(a){salvar({...a,opcao:x.quero||null,oferta:of});alvo=null;busca="";tela="minha";desenhar();scrollTo(0,0);avisar("Opção escolhida.")}
+    else folha(novoItem(p,x.quero,of),true)}
+  else if(x.ver){alvo=x.ver;busca=S.itens[x.ver].texto;tela="buscar";desenhar();scrollTo(0,0);aoVivo()}
+  else if(b.id==="bBuscar"){$("#q").blur();aoVivo()}
+  else if(b.id==="bSolta"){alvo=null;busca="";desenhar()}
   else if(x.abrir)folha(S.itens[x.abrir]);
-  else if(x.tambem){const i=S.itens[x.tambem];folha(novoItem({texto:i.texto,prio:"media",cidade:"",max:null,obs:""},i.opcao),true)}
+  else if(x.tambem){const i=S.itens[x.tambem];folha(novoItem({texto:i.texto,prio:"media",cidade:"",max:null,obs:""},i.opcao,i.oferta),true)}
   else if(x.vend)vendedor(S.itens[x.vend]);
   else if(x.fim)$("#folha").close(x.fim);
   else if(x.fechar!==undefined)$("#folha").close();
@@ -321,9 +376,9 @@ document.addEventListener("click",ev=>{
   else if(b.id==="bEnviar")enviar();
   else if(b.id==="bColar")colar();
 });
-document.addEventListener("input",ev=>{if(ev.target.id==="q"){busca=ev.target.value;resultados()}});
+document.addEventListener("input",ev=>{if(ev.target.id==="q"){busca=ev.target.value;resultados();clearTimeout(tB);tB=setTimeout(aoVivo,1300)}});
 document.addEventListener("change",ev=>{if(ev.target.id==="fc"){cidadeF=ev.target.value;desenhar()}});
-document.addEventListener("keydown",ev=>{if(ev.key!=="Enter")return;if(ev.target.id==="q")ev.target.blur();else if(/^f(Max|Obs|Pago)$/.test(ev.target.id)){ev.preventDefault();$("#folha").close("ok")}});
+document.addEventListener("keydown",ev=>{if(ev.key!=="Enter")return;if(ev.target.id==="q"){ev.target.blur();clearTimeout(tB);aoVivo()}else if(/^f(Max|Obs|Pago)$/.test(ev.target.id)){ev.preventDefault();$("#folha").close("ok")}});
 document.addEventListener("submit",async ev=>{if(ev.target.id!=="fCod")return;ev.preventDefault();
   try{await entrar("password",{email:CFG.email,password:$("#cod").value});for(const i of Object.values(S.itens))if(i.de===S.eu)i.novo=true;avisar("Conectado.");desenhar();sincronizar()}
   catch(x){avisar(x.st===400?"Código errado. Confira e tente de novo.":"Sem conexão. Tente de novo com internet.")}});
