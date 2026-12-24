@@ -10,6 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Lista">
 <title>Lista da família</title>
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="leaflet.css">
 <link rel="icon" href="icon-180.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <style>
@@ -54,7 +55,7 @@ a{color:var(--azul)}
 .resumo{border:2px solid var(--tinta);border-radius:6px;padding:12px 14px;margin-bottom:8px}
 .barra{height:8px;background:var(--gelo);border-radius:4px;overflow:hidden;margin-top:8px}.barra i{display:block;height:100%;background:var(--azul)}.barra.cheia i{background:var(--verm)}
 .loja{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:26px;border-bottom:3px solid var(--tinta);padding-bottom:8px}
-nav{position:fixed;inset:auto 0 0;background:#fff;border-top:1px solid var(--linha);display:grid;grid-template-columns:repeat(3,1fr);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav{position:fixed;inset:auto 0 0;background:#fff;border-top:1px solid var(--linha);display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:env(safe-area-inset-bottom);z-index:5}
 nav button{background:none;border:0;min-height:60px;font-weight:600;color:var(--cinza);border-top:4px solid transparent}
 nav button[aria-current=page]{color:var(--azul);border-top-color:var(--verm)}
 dialog{border:0;padding:0;width:100%;max-width:640px;margin:auto auto 0;border-radius:14px 14px 0 0;max-height:92dvh;color:inherit}
@@ -74,16 +75,19 @@ fieldset{border:0;padding:0;margin-top:18px}legend,.rot{font-weight:600;margin-b
 .oferta{display:grid;grid-template-columns:72px 1fr;gap:4px 14px}.oferta img,.oferta .sem{width:72px;height:72px;object-fit:contain;border-radius:6px;background:var(--gelo)}
 .oferta h3{font-size:16px;line-height:1.3;font-weight:600;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .oferta .p{font:700 21px/1.25 var(--cond)}.barraBusca{display:grid;grid-template-columns:1fr auto;gap:8px}.barraBusca .campo{min-width:0}
+#mapa{height:46dvh;min-height:280px;border:2px solid var(--tinta);border-radius:6px;margin:12px 0;z-index:0;background:var(--gelo)}
+.pin{display:flex;align-items:center;justify-content:center;border-radius:50%;background:var(--azul);color:#fff;font:700 15px/1 var(--cond);border:2px solid #fff;box-shadow:0 0 0 2px var(--tinta)}
+.pin.hotel{background:var(--verm);border-radius:6px;font-size:13px}.pin.fraco{background:#7d8aa5;box-shadow:none}
 textarea.campo{min-height:110px;font-size:16px}
 </style>
 </head>
 <body>
 <header class="trama"><button id="bPerfil">Lista da família</button><button id="bMoeda" aria-label="Trocar a moeda"></button></header>
 <main id="tela"></main>
-<nav aria-label="Telas"><button data-t="buscar">Buscar</button><button data-t="minha">Minha lista</button><button data-t="familia">Família</button></nav>
+<nav aria-label="Telas"><button data-t="buscar">Buscar</button><button data-t="minha">Minha lista</button><button data-t="familia">Família</button><button data-t="mapa">Mapa</button></nav>
 <dialog id="folha" aria-label="Detalhes do item"></dialog>
 <div id="aviso" role="status" hidden></div>
-<script src="config.js"></script><script src="catalogo.js"></script>
+<script src="config.js"></script><script src="catalogo.js"></script><script src="lojas.js"></script><script src="leaflet.js" defer></script>
 <script>
 "use strict";
 const $=s=>document.querySelector(s), CAT=window.CATALOGO, K=window.CAMBIO, CFG=window.CONFIG||{};
@@ -229,6 +233,50 @@ T.minha=()=>{
   return`<h1>Minha lista</h1><div class="resumo"><strong>${din(r,"BRL")}</strong> se comprar tudo${sem?`, fora ${sem} sem preço`:""}
    <div class="leve">Cota da alfândega: ${din(u,"USD")} de US$ 1.000</div><div class="barra ${u>1000?"cheia":""}"><i style="width:${Math.min(100,u/10)}%"></i></div></div>${l.map(i=>linha(i,true)).join("")}`;
 };
+/* ---------- mapa: hotel (vem do Supabase, nunca do código), lojas e ordem das paradas ---------- */
+const dist=(a,b)=>{const r=Math.PI/180,x=(b[1]-a[1])*r*Math.cos((a[0]+b[0])/2*r),y=(b[0]-a[0])*r;return Math.hypot(x,y)*6371000};
+const pe=m=>{const n=Math.max(1,Math.round(m*1.3/75));return n>45?`uns ${(m*1.3/1000).toLocaleString("pt-BR",{maximumFractionDigits:1})} km`:`uns ${n} min a pé`};
+let cidadeM="", mp=null;
+const fusoCidade=()=>moeda()==="CNY"?"Xangai":"Hong Kong";
+function paradas(){
+  const c=cidadeM||fusoCidade(), h=(S.hoteis||[]).find(x=>x.cidade===c), quer={};
+  for(const i of vivos()){if(i.comprado||i.cidade&&i.cidade!==c)continue;const l=opDe(i)?.loja;if(l)(quer[l]??=[]).push(i)}
+  const todas=(window.LOJAS||[]).filter(l=>l[0]===c), ref=h?[h.lat,h.lng]:todas[0]?[todas[0][2],todas[0][3]]:[22.3,114.17], par=[], sem=[];
+  for(const n in quer){const k=norm(n), d=todas.filter(l=>norm(l[1])===k||k.includes(norm(l[1]))).sort((a,b)=>dist(ref,[a[2],a[3]])-dist(ref,[b[2],b[3]]))[0];
+    d?par.push({nome:d[1],p:[d[2],d[3]],rua:d[4],hor:d[5],itens:quer[n]}):sem.push(n)}
+  let melhor=par,custo=1/0;const vai=(f,r,at,s)=>{if(s>=custo)return;if(!r.length){custo=s;melhor=f;return}r.forEach((x,k)=>vai([...f,x],r.filter((_,j)=>j!==k),x.p,s+dist(at,x.p)))};
+  if(par.length&&par.length<8)vai([],par,ref,0);
+  return{c,h,todas,ref,par:melhor,sem};
+}
+const am=(o)=>"https://maps.apple.com/directions?"+o.map(([k,v])=>k+"="+(Array.isArray(v)?v.join(","):encodeURIComponent(v))).join("&");
+T.mapa=()=>{
+  const{c,h,par,sem}=paradas();let ant=h?[h.lat,h.lng]:null;
+  let x=`<h1>Mapa das compras</h1><label class="rot" for="fm">Cidade</label><select class="campo" id="fm">${CIDADES.filter(k=>k!=="Macau").map(k=>`<option${k===c?" selected":""}>${e(k)}</option>`).join("")}</select><div id="mapa" role="application" aria-label="Mapa com o hotel e as lojas"></div>`;
+  if(h)x+=`<div class="topo" style="align-items:center"><p><strong>H</strong> ${e(h.nome)}</p><button class="sec" data-taxi="${e(h.id)}">Mostrar ao taxista</button></div>`;
+  else x+=`<p class="leve">${S.sess?"O hotel aparece assim que o app sincronizar.":"Digite o código na aba Família para ver o nosso hotel."}</p>`;
+  if(par.length>1)x+=`<a class="acao larga" style="display:flex;align-items:center;justify-content:center;text-decoration:none;margin-top:14px" target="_blank" rel="noopener" href="${e(am([...(h?[["source",[h.lat,h.lng]]]:[]),...par.slice(0,-1).map(p=>["waypoint",p.p]),["destination",par[par.length-1].p],["mode","walking"]]))}">Rota com as ${par.length} lojas</a><p class="leve" style="margin-top:6px">A rota com várias paradas precisa do iOS 18.4 ou mais novo.</p>`;
+  x+=par.length?"":`<p style="margin-top:14px">Nenhum item da lista tem loja marcada em ${e(c)}. Os pins cinza são as lojas que conhecemos aqui.</p>`;
+  par.forEach((p,k)=>{const d=ant?dist(ant,p.p):null;ant=p.p;
+    x+=`<section class="item"><div class="topo"><div><h2>${k+1}. ${e(p.nome)}</h2><p class="leve">${d!=null?`${pe(d)} ${k?"da parada anterior":"do hotel"}. `:""}${e(p.rua)}${p.hor?", "+e(p.hor):""}</p></div><a class="sec" target="_blank" rel="noopener" href="${e(am([["destination",p.p],["mode",d>2500?"transit":"walking"]]))}">Ir</a></div>
+     <div style="margin-top:4px">${p.itens.map(i=>`<span class="quem" style="--c:${PERFIS[i.de][1]}"><i></i>${PERFIS[i.de][0]}: ${e(nomeDe(i))}</span>`).join("")}</div></section>`});
+  if(sem.length)x+=`<p class="leve" style="margin-top:10px">Sem pin em ${e(c)}: ${sem.map(e).join(", ")}. Abra o item e toque em Abrir no mapa.</p>`;
+  return x+`<p class="leve" style="margin-top:14px">Sem internet o desenho do mapa não carrega, mas a ordem e os endereços continuam. Confirme o endereço antes de ir.</p>`;
+};
+function pintarMapa(){
+  if(mp){mp.remove();mp=null}if(!window.L||!$("#mapa"))return;
+  const{h,todas,ref,par}=paradas(), pin=(t,k,n)=>L.divIcon({className:"",html:`<div class="pin ${k}" style="width:${n}px;height:${n}px">${t}</div>`,iconSize:[n,n]});
+  mp=L.map("mapa",{scrollWheelZoom:false}).setView(ref,14);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(mp);
+  const b=[];for(const l of todas)if(!par.some(p=>p.p[0]===l[2]&&p.p[1]===l[3]))L.marker([l[2],l[3]],{icon:pin("","fraco",14)}).bindPopup(`<b>${e(l[1])}</b><br>${e(l[4])}`).addTo(mp);
+  par.forEach((p,k)=>{b.push(p.p);L.marker(p.p,{icon:pin(k+1,"",30),zIndexOffset:500}).bindPopup(`<b>${e(p.nome)}</b><br>${p.itens.map(i=>e(nomeDe(i))).join("<br>")}`).addTo(mp)});
+  if(h){b.push([h.lat,h.lng]);L.marker([h.lat,h.lng],{icon:pin("H","hotel",34),zIndexOffset:900}).bindPopup(`<b>Nosso hotel</b><br>${e(h.nome)}`).addTo(mp)}
+  if(b.length>1)mp.fitBounds(b,{padding:[36,36],maxZoom:16});else if(b.length)mp.setView(b[0],15);
+}
+function taxi(h){
+  const d=$("#folha"),s=h.cidade!=="Hong Kong";d.onclose=null;
+  d.innerHTML=`<div class="folha vendedor"><p class="zh" lang="${s?"zh-Hans":"zh-Hant"}">${s?"请带我去这个地址":"請帶我去這個地址"}</p><p class="zh" style="font-size:40px" lang="zh">${e(h.zh)}</p><p class="zh" lang="zh">${e(h.zhEnd)}</p><p class="leve">Por favor, me leve a este endereço.<br>${e(h.nome)}</p><button class="acao" data-fechar>Fechar</button></div>`;d.showModal();
+}
+function limpoHotel(x){return x&&x.tipo==="hotel"&&x.lat>-90&&x.lat<90&&x.lng>-180&&x.lng<=180&&CIDADES.includes(x.cidade)?{id:String(x.id),nome:String(x.nome||"").slice(0,80),cidade:x.cidade,lat:+x.lat,lng:+x.lng,zh:String(x.zh||"").slice(0,60),zhEnd:String(x.zhEnd||"").slice(0,80)}:null}
 T.familia=()=>{
   const l=vivos().filter(i=>!cidadeF||i.cidade===cidadeF||!i.cidade), g={};
   for(const i of l){const k=i.opcao||norm(nomeDe(i));(g[k]??=[]).push(i)}
@@ -265,7 +313,7 @@ function desenhar(){
   $("nav").hidden=!S.eu;
   if(!S.eu)return perfil();
   document.querySelectorAll("nav button").forEach(b=>b.dataset.t===tela?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
-  $("#tela").innerHTML=T[tela]();if(tela==="buscar")resultados();
+  if(mp){mp.remove();mp=null}$("#tela").innerHTML=T[tela]();if(tela==="buscar")resultados();if(tela==="mapa")pintarMapa();
 }
 let tA;function avisar(t){const a=$("#aviso");a.textContent=t;a.hidden=false;clearTimeout(tA);tA=setTimeout(()=>a.hidden=true,3500)}
 function salvar(i){i.em=Date.now();i.novo=true;S.itens[i.id]=i;gravar();sincronizar()}
@@ -344,7 +392,8 @@ async function sincronizar(){
     const p=Object.values(S.itens).filter(i=>i.novo&&i.de===S.eu).map(i=>({...i}));
     if(p.length){await api("/rest/v1/itens?on_conflict=id",{method:"POST",headers:{Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify(p.map(i=>({id:i.id,de:i.de,em:i.em,dados:limpo(i)})))});
       for(const i of p)if(S.itens[i.id]?.em===i.em)delete S.itens[i.id].novo;gravar()}
-    const n=juntar((await api("/rest/v1/itens?select=dados")).map(x=>x.dados));
+    const tudo=(await api("/rest/v1/itens?select=dados")).map(x=>x.dados), ho=tudo.map(limpoHotel).filter(Boolean);
+    let n=juntar(tudo.filter(x=>x?.tipo!=="hotel"));if(JSON.stringify(ho)!==JSON.stringify(S.hoteis||[])){S.hoteis=ho;gravar();if(tela==="mapa")n++}
     if(n&&S.eu&&!$("#folha").open&&!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName))desenhar();
   }catch(x){if(x.st===400||x.st===401||x.st===403){S.sess=null;gravar()}}
   rodando=false;if(denovo){denovo=false;sincronizar()}
@@ -368,6 +417,7 @@ document.addEventListener("click",ev=>{
   else if(b.id==="bSolta"){alvo=null;busca="";desenhar()}
   else if(x.abrir)folha(S.itens[x.abrir]);
   else if(x.tambem){const i=S.itens[x.tambem];folha(novoItem({texto:i.texto,prio:"media",cidade:"",max:null,obs:""},i.opcao,i.oferta),true)}
+  else if(x.taxi)taxi(S.hoteis.find(h=>h.id===x.taxi));
   else if(x.vend)vendedor(S.itens[x.vend]);
   else if(x.fim)$("#folha").close(x.fim);
   else if(x.fechar!==undefined)$("#folha").close();
@@ -377,7 +427,7 @@ document.addEventListener("click",ev=>{
   else if(b.id==="bColar")colar();
 });
 document.addEventListener("input",ev=>{if(ev.target.id==="q"){busca=ev.target.value;resultados();clearTimeout(tB);tB=setTimeout(aoVivo,1300)}});
-document.addEventListener("change",ev=>{if(ev.target.id==="fc"){cidadeF=ev.target.value;desenhar()}});
+document.addEventListener("change",ev=>{if(ev.target.id==="fc"){cidadeF=ev.target.value;desenhar()}if(ev.target.id==="fm"){cidadeM=ev.target.value;desenhar()}});
 document.addEventListener("keydown",ev=>{if(ev.key!=="Enter")return;if(ev.target.id==="q"){ev.target.blur();clearTimeout(tB);aoVivo()}else if(/^f(Max|Obs|Pago)$/.test(ev.target.id)){ev.preventDefault();$("#folha").close("ok")}});
 document.addEventListener("submit",async ev=>{if(ev.target.id!=="fCod")return;ev.preventDefault();
   try{await entrar("password",{email:CFG.email,password:$("#cod").value});for(const i of Object.values(S.itens))if(i.de===S.eu)i.novo=true;avisar("Conectado.");desenhar();sincronizar()}

@@ -1,5 +1,5 @@
-const PREFIXO='lista-familia-', CACHE=PREFIXO+'1';
-const ARQ=['./','index.html','catalogo.js','config.js','manifest.webmanifest','icon-180.png','icon-512.png'];
+const PREFIXO='lista-familia-', CACHE=PREFIXO+'2';
+const ARQ=['./','index.html','catalogo.js','lojas.js','leaflet.js','leaflet.css','config.js','manifest.webmanifest','icon-180.png','icon-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ARQ.map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith(PREFIXO)&&n!==CACHE).map(n=>caches.delete(n)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{
